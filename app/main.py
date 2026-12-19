@@ -17,4 +17,5 @@ def health_check():
     return {
         "status": "healthy",
         "application": "Nexora Enterprise AI",
+        "deployment": "CD Test Successful"
     }
