@@ -1,5 +1,5 @@
 
-name: Nexora CI
+name: Nexora CI/CD
 
 on:
   push:
@@ -16,7 +16,7 @@ permissions:
 
 jobs:
   test-and-build:
-    name: Test, Validate and Build
+    name: Test, Build and Deploy
     runs-on: ubuntu-latest
 
     steps:
@@ -39,14 +39,13 @@ jobs:
 
       # 4. Run unit tests
       - name: Run API unit tests
-        run: |
-          pytest -v tests/test_api.py
+        run: pytest -v tests/test_api.py
 
-      # 6. Set up Docker Buildx
+      # 5. Set up Docker Buildx
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
-      # 7. Authenticate to Azure using OIDC
+      # 6. Authenticate to Azure using OIDC
       - name: Azure Login
         if: github.event_name == 'push' && github.ref == 'refs/heads/master'
         uses: azure/login@v2
@@ -55,13 +54,12 @@ jobs:
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
 
-      # 8. Login to Azure Container Registry
+      # 7. Login to Azure Container Registry
       - name: Login to ACR
         if: github.event_name == 'push' && github.ref == 'refs/heads/master'
-        run: |
-          az acr login --name ${{ vars.ACR_NAME }}
+        run: az acr login --name ${{ vars.ACR_NAME }}
 
-      # 9. Build Docker image and push to ACR
+      # 8. Build Docker image and push to ACR
       - name: Build and Push Docker Image
         uses: docker/build-push-action@v6
         with:
@@ -70,3 +68,21 @@ jobs:
           tags: |
             ${{ vars.ACR_LOGIN_SERVER }}/nexora-enterprise-ai:${{ github.sha }}
             ${{ vars.ACR_LOGIN_SERVER }}/nexora-enterprise-ai:latest
+
+      # 9. Deploy the exact image to Azure App Service
+      - name: Deploy to Azure App Service
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+        run: |
+          az webapp config container set \
+            --name "${{ vars.AZURE_WEBAPP_NAME }}" \
+            --resource-group "rg-shravansonto-0651" \
+            --container-image-name "${{ vars.ACR_LOGIN_SERVER }}/nexora-enterprise-ai:${{ github.sha }}" \
+            --container-registry-url "https://${{ vars.ACR_LOGIN_SERVER }}"
+
+      # 10. Restart Web App
+      - name: Restart Azure Web App
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+        run: |
+          az webapp restart \
+            --name "${{ vars.AZURE_WEBAPP_NAME }}" \
+            --resource-group "rg-shravansonto-0651"
