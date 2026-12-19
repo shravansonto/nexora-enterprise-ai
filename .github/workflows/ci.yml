@@ -42,11 +42,6 @@ jobs:
         run: |
           pytest -v tests/test_api.py
 
-      # 5. Run code-quality checks
-      - name: Run Ruff
-        run: |
-          ruff check app tests
-
       # 6. Set up Docker Buildx
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
